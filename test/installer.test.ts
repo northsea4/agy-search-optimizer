@@ -29,6 +29,9 @@ const api = installer as {
   RUNTIME_FILES: readonly string[];
   REPO_ROOT: string;
   parseArgs(argv: string[]): ParsedInstallerArgs;
+  pickWindowsExecutable(stdout: string): string | null;
+  buildWindowsCmdLine(executable: string, args: string[]): string;
+  spawnAgySync(args: string[], options?: Record<string, unknown>): Record<string, unknown>;
   installPlugin(options?: Record<string, unknown>): Promise<{
     targetDir: string;
     copiedFiles: string[];
@@ -116,12 +119,12 @@ describe('cross-platform installer', () => {
       assert.equal(doctorCorrupt.ok, false);
       assert.ok(doctorCorrupt.checks.some((c) => c.name === 'settings' && c.ok === false));
 
-      // Uninstall removes plugin dir but preserves settings file.
+      // Uninstall invoked from the installed plugin directory itself (no src/) must succeed.
       const removed = await api.uninstallPlugin({
         env,
         quiet: true,
         skipAgyCli: true,
-        sourceDir: api.REPO_ROOT,
+        sourceDir: targetDir,
       });
       assert.equal(removed.removed, true);
       assert.equal(existsSync(targetDir), false);
@@ -129,6 +132,52 @@ describe('cross-platform installer', () => {
     } finally {
       await rm(sandbox, { recursive: true, force: true });
     }
+  });
+
+  it('prefers Windows executable extensions and quotes cmd.exe /d /s /c cleanly', () => {
+    const picked = api.pickWindowsExecutable(
+      'C:\\Users\\demo\\AppData\\Roaming\\npm\\agy\r\nC:\\Users\\demo\\AppData\\Roaming\\npm\\agy.cmd\r\n',
+    );
+    assert.equal(picked, 'C:\\Users\\demo\\AppData\\Roaming\\npm\\agy.cmd');
+
+    const cmdLine = api.buildWindowsCmdLine('C:\\Program Files\\Agy\\agy.cmd', [
+      'plugin',
+      'validate',
+      '--strict',
+      'C:\\Users\\My User\\.gemini\\config\\plugins\\agy-search-optimizer',
+    ]);
+    assert.equal(
+      cmdLine,
+      '""C:\\Program Files\\Agy\\agy.cmd" "plugin" "validate" "--strict" "C:\\Users\\My User\\.gemini\\config\\plugins\\agy-search-optimizer""',
+    );
+
+    const calls: Array<{ cmd: string; args: string[]; opts: Record<string, unknown> }> = [];
+    const res = api.spawnAgySync(['plugin', 'enable', api.PLUGIN_NAME], {
+      platform: 'win32',
+      spawnSyncImpl: (cmd: string, args: string[], opts: Record<string, unknown>) => {
+        calls.push({ cmd, args, opts });
+        if (cmd === 'agy') {
+          return { error: Object.assign(new Error('ENOENT'), { code: 'ENOENT' }), status: null };
+        }
+        if (cmd === 'where.exe') {
+          return {
+            status: 0,
+            stdout: 'C:\\tools\\agy\r\nC:\\tools\\agy.cmd\r\n',
+          };
+        }
+        return { status: 0, stdout: 'ok', stderr: '' };
+      },
+    });
+    assert.equal(res.status, 0);
+    assert.equal(calls.length, 3);
+    assert.equal(calls[2]?.cmd, 'cmd.exe');
+    assert.deepEqual(calls[2]?.args, [
+      '/d',
+      '/s',
+      '/c',
+      '""C:\\tools\\agy.cmd" "plugin" "enable" "agy-search-optimizer""',
+    ]);
+    assert.equal(calls[2]?.opts.windowsVerbatimArguments, true);
   });
 
   it('refuses unsafe overwrite targets', async () => {

@@ -220,7 +220,9 @@ describe('cdp-host lifecycle', () => {
 
       const calls: Array<{ wsUrl: string; method: string; params: Record<string, unknown> }> = [];
       let probeAlive = true;
+      let probeSettingsOverride: Record<string, unknown> | null = null;
       let failEvalOnce = false;
+      let scriptSeq = 0;
 
       const makeFakeClient = (wsUrl: string): CdpClient => {
         let open = true;
@@ -234,12 +236,21 @@ describe('cdp-host lifecycle', () => {
           ): Promise<T> {
             calls.push({ wsUrl, method, params });
             if (method === 'Page.addScriptToEvaluateOnNewDocument') {
-              return { identifier: 'script-id-1' } as T;
+              scriptSeq += 1;
+              return { identifier: `script-id-${scriptSeq}` } as T;
             }
             if (method === 'Runtime.evaluate') {
               const expr = String(params.expression ?? '');
               if (expr.includes('document.readyState')) {
-                return { result: { value: { alive: probeAlive, ready: true } } } as T;
+                return {
+                  result: {
+                    value: {
+                      alive: probeAlive,
+                      ready: true,
+                      settings: probeSettingsOverride ?? { ...store.get() },
+                    },
+                  },
+                } as T;
               }
               if (failEvalOnce) {
                 failEvalOnce = false;
@@ -290,10 +301,18 @@ describe('cdp-host lifecycle', () => {
       assert.equal(host.getStatus().attachedTargets, 1);
       assert.ok(calls.some((c) => c.method === 'Page.addScriptToEvaluateOnNewDocument'));
 
-      // Settings change broadcasts updateSettings immediately.
+      // Settings change broadcasts updateSettings AND refreshes Page.addScriptToEvaluateOnNewDocument.
       calls.length = 0;
       await store.set({ shortcutTab: false });
       await new Promise((r) => setTimeout(r, 20));
+      assert.ok(
+        calls.some(
+          (c) =>
+            c.method === 'Page.addScriptToEvaluateOnNewDocument' &&
+            String(c.params.source).includes('"shortcutTab":false'),
+        ),
+      );
+      assert.ok(calls.some((c) => c.method === 'Page.removeScriptToEvaluateOnNewDocument'));
       assert.ok(
         calls.some(
           (c) =>
@@ -302,6 +321,20 @@ describe('cdp-host lifecycle', () => {
             String(c.params.expression).includes('"shortcutTab":false'),
         ),
       );
+
+      // Probe returning alive:true with stale settings (e.g. post-reload desync) triggers resync.
+      calls.length = 0;
+      probeSettingsOverride = { ...store.get(), shortcutTab: true };
+      await host.pollOnce();
+      assert.ok(
+        calls.some(
+          (c) =>
+            c.method === 'Runtime.evaluate' &&
+            String(c.params.expression).includes('updateSettings') &&
+            String(c.params.expression).includes('"shortcutTab":false'),
+        ),
+      );
+      probeSettingsOverride = null;
 
       // Probe returning ready && !alive triggers re-injection.
       calls.length = 0;
@@ -341,6 +374,92 @@ describe('cdp-host lifecycle', () => {
             c.method === 'Runtime.evaluate' && String(c.params.expression).includes('dispose?.()'),
         ),
       );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('re-syncs immediately when settings change mid-attach', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'agy-so-midattach-'));
+    try {
+      const portFile = join(dir, 'DevToolsActivePort');
+      await writeFile(portFile, '9222\n', 'utf8');
+      const store = await createSettingsStore({ dataDir: dir });
+
+      const calls: Array<{ method: string; params: Record<string, unknown> }> = [];
+      let releaseConnect: () => void = () => {};
+      let scriptSeq = 0;
+
+      const host = createCdpHost({
+        settingsStore: store,
+        portFile,
+        clientBundlePath: CLIENT_BUNDLE_PATH,
+        fetchImpl: (async () =>
+          ({
+            ok: true,
+            status: 200,
+            async json() {
+              return [
+                {
+                  id: 'hub-mid',
+                  type: 'page',
+                  title: 'Antigravity',
+                  url: 'https://127.0.0.1:44321/c/mid',
+                  webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/hub-mid',
+                },
+              ];
+            },
+          }) as Response) as typeof fetch,
+        connectImpl: async () => {
+          await new Promise<void>((resolveWait) => {
+            releaseConnect = resolveWait;
+          });
+          let open = true;
+          return {
+            get isOpen() {
+              return open;
+            },
+            async send<T = Record<string, unknown>>(
+              method: string,
+              params: Record<string, unknown> = {},
+            ): Promise<T> {
+              calls.push({ method, params });
+              if (method === 'Page.addScriptToEvaluateOnNewDocument') {
+                scriptSeq += 1;
+                return { identifier: `mid-script-${scriptSeq}` } as T;
+              }
+              return {} as T;
+            },
+            close() {
+              open = false;
+            },
+          };
+        },
+      });
+
+      const pollPromise = host.pollOnce();
+      await new Promise((r) => setTimeout(r, 15));
+      await store.set({ shortcutAltArrows: false });
+      releaseConnect();
+      await pollPromise;
+
+      assert.ok(
+        calls.some(
+          (c) =>
+            c.method === 'Page.addScriptToEvaluateOnNewDocument' &&
+            String(c.params.source).includes('"shortcutAltArrows":false'),
+        ),
+      );
+      assert.ok(
+        calls.some(
+          (c) =>
+            c.method === 'Runtime.evaluate' &&
+            String(c.params.expression).includes('updateSettings') &&
+            String(c.params.expression).includes('"shortcutAltArrows":false'),
+        ),
+      );
+
+      await host.stop();
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

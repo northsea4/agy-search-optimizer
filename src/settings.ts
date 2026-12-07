@@ -201,8 +201,8 @@ export async function createSettingsStore(
         }
 
         const nextRaw: Record<string, unknown> = {
-          ...(disk.data ?? {}),
           ...rawState,
+          ...(disk.data ?? {}),
           ...validated,
         };
         const nextSettings = extractBooleanSettings(nextRaw);

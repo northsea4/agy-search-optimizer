@@ -471,6 +471,12 @@ describe('client-ui bundle', () => {
     assert.equal(hiddenTab.defaultPrevented, false);
     h.fastpick.hidden = false;
 
+    // Ancestor display:none (detected via checkVisibility) must NOT hijack shortcuts!
+    h.fastpick.checkVisibility = () => false;
+    const ancestorHiddenTab = h.dispatchKeyDown({ key: 'Tab' });
+    assert.equal(ancestorHiddenTab.defaultPrevented, false);
+    h.fastpick.checkVisibility = () => true;
+
     // Disabling shortcutsEnabled stops shortcuts while keeping bar visible.
     h.api.updateSettings({ ...DEFAULT_SETTINGS, shortcutsEnabled: false });
     const disabledTab = h.dispatchKeyDown({ key: 'Tab' });

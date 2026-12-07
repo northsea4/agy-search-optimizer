@@ -66,13 +66,13 @@ describe('settings store', () => {
       assert.equal(store.get().enabled, false);
       assert.equal(store.get().shortcutAltNumbers, true);
 
-      // Simulate another tool adding an extra unknown field on disk before our write.
+      // Simulate another tool modifying an existing unknown field AND adding a new one on disk.
       await writeFile(
         filePath,
         JSON.stringify({
           enabled: false,
-          customFutureFlag: 'keep-me',
-          nestedExtra: { a: 1 },
+          customFutureFlag: 'updated-externally',
+          nestedExtra: { a: 2 },
           addedExternally: 42,
         }),
         'utf8',
@@ -82,8 +82,8 @@ describe('settings store', () => {
       const raw = JSON.parse(await readFile(filePath, 'utf8')) as Record<string, unknown>;
       assert.equal(raw.enabled, false);
       assert.equal(raw.shortcutAltArrows, false);
-      assert.equal(raw.customFutureFlag, 'keep-me');
-      assert.deepEqual(raw.nestedExtra, { a: 1 });
+      assert.equal(raw.customFutureFlag, 'updated-externally');
+      assert.deepEqual(raw.nestedExtra, { a: 2 });
       assert.equal(raw.addedExternally, 42);
     });
   });

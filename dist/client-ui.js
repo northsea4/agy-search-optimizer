@@ -365,6 +365,22 @@
       } catch {
       }
     }
+    const checkVisibility = el.checkVisibility;
+    if (typeof checkVisibility === "function") {
+      try {
+        if (!checkVisibility.call(el, { checkVisibilityCSS: true })) {
+          return false;
+        }
+      } catch {
+      }
+    } else if (typeof el.getClientRects === "function") {
+      try {
+        if (el.getClientRects().length === 0) {
+          return false;
+        }
+      } catch {
+      }
+    }
     const active = document.activeElement;
     if (active && active !== document.body && active !== document.documentElement && typeof el.contains === "function" && !el.contains(active)) {
       return false;

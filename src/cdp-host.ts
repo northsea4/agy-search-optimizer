@@ -3,11 +3,12 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type {
-  CdpHostStatus,
-  ClientBootPayload,
-  SearchOptimizerSettings,
-  SettingsStore,
+import {
+  BOOLEAN_SETTING_KEYS,
+  type CdpHostStatus,
+  type ClientBootPayload,
+  type SearchOptimizerSettings,
+  type SettingsStore,
 } from './types.js';
 
 const DEFAULT_POLL_INTERVAL_MS = 2500;
@@ -81,6 +82,7 @@ interface AttachedClient {
   readonly cdp: CdpClient;
   scriptId: string | null;
   syncedRevision: number;
+  syncChain: Promise<void>;
 }
 
 export function isLoopbackHost(hostname: string): boolean {
@@ -358,6 +360,16 @@ function defaultClientBundlePath(): string {
   return resolve(currentDir, 'client-ui.js');
 }
 
+function settingsEqual(
+  candidate: Record<string, unknown> | null | undefined,
+  expected: SearchOptimizerSettings,
+): boolean {
+  if (!candidate || typeof candidate !== 'object') {
+    return false;
+  }
+  return BOOLEAN_SETTING_KEYS.every((key) => candidate[key] === expected[key]);
+}
+
 function formatErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
@@ -427,18 +439,52 @@ export function createCdpHost(options: CdpHostOptions): CdpHost {
     }
   }
 
-  async function pushSettingsToClient(
-    client: AttachedClient,
-    settings: SearchOptimizerSettings,
-    revision: number,
-  ): Promise<void> {
-    if (!client.cdp.isOpen) {
-      return;
-    }
-    await client.cdp.send('Runtime.evaluate', {
-      expression: `try { globalThis.__agySearchOptimizer?.updateSettings?.(${JSON.stringify(settings)}); } catch {}`,
-    });
-    client.syncedRevision = revision;
+  function pushSettingsToClient(client: AttachedClient, bundle: ClientBundle): Promise<void> {
+    const run = async (): Promise<void> => {
+      if (stopped || !client.cdp.isOpen || clients.get(client.id) !== client) {
+        return;
+      }
+      const settings = settingsStore.get();
+      const revision = settingsRevision;
+
+      // Refresh the registered new-document script so reloads/navigations boot with latest settings.
+      const nextSource = buildInjectedSource(bundle, {
+        origin: client.origin,
+        hash: bundle.hash,
+        platform,
+        settings,
+      });
+      const added = await client.cdp.send<{ identifier?: string }>(
+        'Page.addScriptToEvaluateOnNewDocument',
+        { source: nextSource },
+      );
+      const nextScriptId = typeof added.identifier === 'string' ? added.identifier : null;
+      const prevScriptId = client.scriptId;
+      if (nextScriptId) {
+        client.scriptId = nextScriptId;
+        if (prevScriptId && prevScriptId !== nextScriptId) {
+          await client.cdp
+            .send(
+              'Page.removeScriptToEvaluateOnNewDocument',
+              { identifier: prevScriptId },
+              SHUTDOWN_RPC_TIMEOUT_MS,
+            )
+            .catch(() => {});
+        }
+      }
+
+      await client.cdp.send('Runtime.evaluate', {
+        expression: `try { globalThis.__agySearchOptimizer?.updateSettings?.(${JSON.stringify(settings)}); } catch {}`,
+      });
+      client.syncedRevision = revision;
+    };
+
+    const task = client.syncChain.then(run, run);
+    client.syncChain = task.then(
+      () => undefined,
+      () => undefined,
+    );
+    return task;
   }
 
   async function attachTarget(target: CdpTargetInfo, bundle: ClientBundle): Promise<void> {
@@ -457,6 +503,10 @@ export function createCdpHost(options: CdpHostOptions): CdpHost {
     });
 
     const cdp = await connectImpl(target.webSocketDebuggerUrl);
+    if (stopped) {
+      cdp.close();
+      return;
+    }
     let scriptId: string | null = null;
 
     try {
@@ -489,18 +539,32 @@ export function createCdpHost(options: CdpHostOptions): CdpHost {
             )
             .catch(() => {});
         }
+        await cdp
+          .send(
+            'Runtime.evaluate',
+            { expression: 'try { globalThis.__agySearchOptimizer?.dispose?.(); } catch {}' },
+            SHUTDOWN_RPC_TIMEOUT_MS,
+          )
+          .catch(() => {});
         cdp.close();
         return;
       }
 
-      clients.set(target.id, {
+      const attached: AttachedClient = {
         id: target.id,
         origin,
         wsUrl: target.webSocketDebuggerUrl,
         cdp,
         scriptId,
         syncedRevision: revisionAtAttach,
-      });
+        syncChain: Promise.resolve(),
+      };
+      clients.set(target.id, attached);
+
+      // Re-sync immediately if settings changed while attachTarget was in flight.
+      if (settingsRevision !== revisionAtAttach) {
+        await pushSettingsToClient(attached, bundle);
+      }
     } catch (error) {
       if (scriptId && cdp.isOpen) {
         await cdp
@@ -525,11 +589,18 @@ export function createCdpHost(options: CdpHostOptions): CdpHost {
     const probeExpr = [
       `location.origin === ${JSON.stringify(client.origin)}`,
       `? ({ alive: globalThis.__agySearchOptimizer?.hash === ${JSON.stringify(bundle.hash)} && globalThis.__agySearchOptimizer?.active === true,`,
-      "ready: document.readyState !== 'loading' }) : null",
+      "ready: document.readyState !== 'loading',",
+      'settings: globalThis.__agySearchOptimizer?.getSettings?.() ?? null }) : null',
     ].join(' ');
 
     const result = await client.cdp.send<{
-      result?: { value?: { alive?: boolean; ready?: boolean } | null };
+      result?: {
+        value?: {
+          alive?: boolean;
+          ready?: boolean;
+          settings?: Record<string, unknown> | null;
+        } | null;
+      };
     }>('Runtime.evaluate', {
       expression: probeExpr,
       returnByValue: true,
@@ -542,7 +613,6 @@ export function createCdpHost(options: CdpHostOptions): CdpHost {
 
     if (probe.ready && !probe.alive) {
       const settings = settingsStore.get();
-      const rev = settingsRevision;
       const source = buildInjectedSource(bundle, {
         origin: client.origin,
         hash: bundle.hash,
@@ -558,24 +628,34 @@ export function createCdpHost(options: CdpHostOptions): CdpHost {
           `Client re-injection error: ${evaluated.exceptionDetails.text ?? 'unknown exception'}`,
         );
       }
-      client.syncedRevision = rev;
+      await pushSettingsToClient(client, bundle);
       return;
     }
 
-    if (probe.alive && client.syncedRevision !== settingsRevision) {
-      await pushSettingsToClient(client, settingsStore.get(), settingsRevision);
+    const currentSettings = settingsStore.get();
+    if (
+      probe.alive &&
+      (client.syncedRevision !== settingsRevision ||
+        !settingsEqual(probe.settings, currentSettings))
+    ) {
+      await pushSettingsToClient(client, bundle);
     }
   }
 
-  async function broadcastSettings(settings: SearchOptimizerSettings): Promise<void> {
+  async function broadcastSettings(): Promise<void> {
     if (stopped) {
       return;
     }
-    const rev = settingsRevision;
+    let bundle: ClientBundle;
+    try {
+      bundle = await getBundle();
+    } catch {
+      return;
+    }
     await Promise.allSettled(
       [...clients.values()].map(async (client) => {
         try {
-          await pushSettingsToClient(client, settings, rev);
+          await pushSettingsToClient(client, bundle);
         } catch {
           clients.delete(client.id);
           client.cdp.close();
@@ -584,9 +664,9 @@ export function createCdpHost(options: CdpHostOptions): CdpHost {
     );
   }
 
-  const unsubscribeSettings = settingsStore.onChange((nextSettings) => {
+  const unsubscribeSettings = settingsStore.onChange(() => {
     settingsRevision += 1;
-    void broadcastSettings(nextSettings);
+    void broadcastSettings();
   });
 
   async function runPoll(): Promise<void> {

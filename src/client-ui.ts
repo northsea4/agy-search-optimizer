@@ -477,6 +477,27 @@ function isFastPickInteractive(fastpickEl: Element | null): fastpickEl is HTMLEl
     }
   }
 
+  const checkVisibility = (
+    el as unknown as { checkVisibility?: (opts?: { checkVisibilityCSS?: boolean }) => boolean }
+  ).checkVisibility;
+  if (typeof checkVisibility === 'function') {
+    try {
+      if (!checkVisibility.call(el, { checkVisibilityCSS: true })) {
+        return false;
+      }
+    } catch {
+      // Ignore unsupported checkVisibility options in older Chromium builds.
+    }
+  } else if (typeof el.getClientRects === 'function') {
+    try {
+      if (el.getClientRects().length === 0) {
+        return false;
+      }
+    } catch {
+      // Ignore synthetic DOM environments.
+    }
+  }
+
   const active = document.activeElement;
   if (
     active &&

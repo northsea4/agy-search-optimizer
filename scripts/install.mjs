@@ -176,8 +176,25 @@ function isSameOrAncestor(candidateDir, childDir, platform = process.platform) {
   return normChild.startsWith(prefix);
 }
 
-async function assertSafeTargetDir(targetDir, sourceRoot, platform = process.platform) {
-  if (isSameOrAncestor(targetDir, sourceRoot, platform)) {
+async function assertSafeTargetDir(
+  targetDir,
+  sourceRoot,
+  platform = process.platform,
+  options = {},
+) {
+  const { allowSelfInstalled = false } = options;
+  const sourceHasSrc = existsSync(join(sourceRoot, 'src'));
+  const sameDir =
+    normalizeComparePath(targetDir, platform) === normalizeComparePath(sourceRoot, platform);
+
+  if (sameDir && allowSelfInstalled && !sourceHasSrc) {
+    // Allow uninstalling from the installed plugin's own scripts/install.mjs copy.
+  } else if (isSameOrAncestor(targetDir, sourceRoot, platform)) {
+    if (sameDir && !sourceHasSrc) {
+      throw new Error(
+        `Cannot install/update from an already-installed directory into itself (${targetDir}). Pass --from <source-dir> or re-run "agy plugin install" / install.sh / install.ps1.`,
+      );
+    }
     throw new Error(`Refusing to modify source repository or its ancestor: ${targetDir}`);
   }
 
@@ -218,23 +235,47 @@ async function assertSafeTargetDir(targetDir, sourceRoot, platform = process.pla
   }
 }
 
+export function pickWindowsExecutable(whereStdout) {
+  const lines = String(whereStdout ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (lines.length === 0) {
+    return null;
+  }
+  const preferredExts = ['.exe', '.cmd', '.bat', '.com'];
+  for (const ext of preferredExts) {
+    const match = lines.find((line) => line.toLowerCase().endsWith(ext));
+    if (match) {
+      return match;
+    }
+  }
+  return lines[0] ?? null;
+}
+
+export function buildWindowsCmdLine(executable, args) {
+  const quoteArg = (value) => `"${String(value).replace(/"/g, '""')}"`;
+  const inner = [executable, ...args].map(quoteArg).join(' ');
+  // Wrap the entire command string in outer quotes so `cmd.exe /d /s /c`
+  // strips ONLY the outer pair and preserves quoting on executable and args.
+  return `"${inner}"`;
+}
+
 export function spawnAgySync(args, options = {}) {
   const platform = options.platform ?? process.platform;
-  const direct = spawnSync('agy', args, {
+  const spawnImpl = options.spawnSyncImpl ?? spawnSync;
+  const direct = spawnImpl('agy', args, {
     encoding: 'utf8',
     timeout: 15_000,
     ...options,
   });
 
   if (direct.error?.code === 'ENOENT' && platform === 'win32') {
-    const where = spawnSync('where.exe', ['agy'], { encoding: 'utf8', timeout: 5000 });
-    const resolved = where.stdout
-      ?.split(/\r?\n/)
-      .find((line) => line.trim().length > 0)
-      ?.trim();
+    const where = spawnImpl('where.exe', ['agy'], { encoding: 'utf8', timeout: 5000 });
+    const resolved = pickWindowsExecutable(where.stdout);
     if (resolved) {
-      const quoted = [resolved, ...args].map((a) => `"${String(a).replace(/"/g, '""')}"`).join(' ');
-      return spawnSync('cmd.exe', ['/d', '/s', '/c', quoted], {
+      const cmdLine = buildWindowsCmdLine(resolved, args);
+      return spawnImpl('cmd.exe', ['/d', '/s', '/c', cmdLine], {
         encoding: 'utf8',
         timeout: 15_000,
         windowsVerbatimArguments: true,
@@ -383,7 +424,7 @@ export async function uninstallPlugin(options = {}) {
     return { targetDir, removed: false };
   }
 
-  await assertSafeTargetDir(targetDir, sourceRoot, platform);
+  await assertSafeTargetDir(targetDir, sourceRoot, platform, { allowSelfInstalled: true });
 
   if (isGlobal && options.skipAgyCli !== true) {
     spawnAgySync(['plugin', 'disable', PLUGIN_NAME], { platform });
