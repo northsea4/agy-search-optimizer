@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agy-search-optimizer",
+  "displayName": "Search Optimizer",
+  "version": "0.1.0",
+  "description": "Replaces Antigravity's search type dropdown with a top tab bar and configurable keyboard shortcuts (Option/Alt+Arrows, Option/Alt+1-5, Tab).",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "northsea4",
+    "url": "https://github.com/northsea4"
+  },
+  "homepage": "https://github.com/northsea4/agy-search-optimizer",
+  "repository": "https://github.com/northsea4/agy-search-optimizer",
+  "license": "MIT",
+  "keywords": ["search", "fastpick", "tabs", "shortcuts", "keyboard", "productivity", "sidecar"],
+  "suggestedPrompts": [
+    "Open Search Optimizer settings",
+    "Check Search Optimizer plugin status",
+    "Configure search type switching shortcuts"
+  ]
+}

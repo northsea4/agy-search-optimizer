@@ -1,0 +1,33 @@
+{
+  "name": "agy-search-optimizer",
+  "version": "0.1.0",
+  "description": "Replaces Antigravity's search type dropdown with a top tab bar and configurable keyboard shortcuts.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/northsea4/agy-search-optimizer",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/northsea4/agy-search-optimizer.git"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "verify:dist": "node scripts/build.mjs --check",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.client.json",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "test": "node scripts/test.mjs",
+    "validate": "agy plugin validate --strict .",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run build && npm run verify:dist && npm test"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

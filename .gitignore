@@ -1,0 +1,10 @@
+.handoff/
+node_modules/
+.test-dist/
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+*.zip
+release/
+coverage/
