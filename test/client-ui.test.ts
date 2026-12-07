@@ -491,6 +491,30 @@ describe('client-ui bundle', () => {
     h.api.dispose();
   });
 
+  it('shows dynamic digit hint range and swallows out-of-range Option+Digit symbols', async () => {
+    const h = await createClientHarness({
+      locale: 'zh-CN',
+      modes: ['Commands', 'Files', 'Conversations', 'Projects'],
+    });
+
+    const bar = h.fastpick.querySelector(':scope > [data-agy-search-optimizer-bar="1"]');
+    const hint = bar?.children[1];
+    assert.ok(hint?.textContent.includes('⌥1-4'));
+    assert.equal(hint?.textContent.includes('⌥1-5'), false);
+
+    // Pressing Option+5 (∞ on macOS) with only 4 modes should be swallowed without switching modes.
+    const optFive = h.dispatchKeyDown({ altKey: true, key: '∞', code: 'Digit5' });
+    assert.equal(optFive.defaultPrevented, true);
+    assert.equal(h.switchedModes.length, 0);
+
+    // When shortcutAltNumbers is disabled, Option+5 passes through normally.
+    h.api.updateSettings({ ...DEFAULT_SETTINGS, shortcutAltNumbers: false });
+    const optFiveAllowed = h.dispatchKeyDown({ altKey: true, key: '∞', code: 'Digit5' });
+    assert.equal(optFiveAllowed.defaultPrevented, false);
+
+    h.api.dispose();
+  });
+
   it('safely falls back to native dropdown when React Fiber controller is unavailable', async () => {
     const h = await createClientHarness({ omitFiber: true });
     assert.equal(h.fastpick.getAttribute('data-agy-search-optimizer-active'), null);

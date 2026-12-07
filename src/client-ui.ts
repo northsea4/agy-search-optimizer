@@ -383,7 +383,11 @@ function formatModeLabel(mode: string, locale: Locale): string {
   return LABELS[locale][mode] ?? mode;
 }
 
-function buildHintText(settings: SearchOptimizerSettings, isMac: boolean): string {
+function buildHintText(
+  settings: SearchOptimizerSettings,
+  isMac: boolean,
+  modeCount: number,
+): string {
   if (!settings.shortcutsEnabled || !settings.showShortcutHints) {
     return '';
   }
@@ -392,13 +396,33 @@ function buildHintText(settings: SearchOptimizerSettings, isMac: boolean): strin
   if (settings.shortcutAltArrows) {
     parts.push(`${mod}←/→`);
   }
-  if (settings.shortcutAltNumbers) {
-    parts.push(`${mod}1-5`);
+  if (settings.shortcutAltNumbers && modeCount >= 2) {
+    const maxDigit = Math.min(modeCount, 9);
+    parts.push(`${mod}1-${maxDigit}`);
   }
   if (settings.shortcutTab) {
     parts.push('Tab');
   }
   return parts.join(' · ');
+}
+
+function isAltDigitShortcut(
+  event: ShortcutKeyEventLike,
+  settings: SearchOptimizerSettings,
+): boolean {
+  if (!settings.enabled || !settings.shortcutsEnabled || !settings.shortcutAltNumbers) {
+    return false;
+  }
+  if (event.isComposing || event.keyCode === 229) {
+    return false;
+  }
+  return (
+    event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    /^Digit[1-9]$/.test(event.code ?? '')
+  );
 }
 
 function resolveShortcutTarget(
@@ -632,7 +656,7 @@ function boot(): void {
     const locale = detectLocale(trigger);
     const showNums =
       settings.shortcutsEnabled && settings.shortcutAltNumbers && settings.showShortcutHints;
-    const hintText = buildHintText(settings, isMac);
+    const hintText = buildHintText(settings, isMac, controller.modes.length);
     const sig = `${controller.currentMode}|${controller.modes.join(',')}|${locale}|${showNums ? '1' : '0'}|${hintText}`;
 
     let bar = fastpickEl.querySelector(`:scope > [${BAR_ATTR}="1"]`) as HTMLElement | null;
@@ -767,6 +791,14 @@ function boot(): void {
       settings,
     );
     if (!targetMode) {
+      if (isAltDigitShortcut(event, settings)) {
+        // Swallow unmapped Option/Alt+Digit (e.g. Option+5 with 4 modes) so macOS does not insert symbols like ∞.
+        event.preventDefault();
+        if (typeof event.stopImmediatePropagation === 'function') {
+          event.stopImmediatePropagation();
+        }
+        event.stopPropagation();
+      }
       return;
     }
 

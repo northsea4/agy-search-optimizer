@@ -298,7 +298,7 @@
     }
     return LABELS[locale][mode] ?? mode;
   }
-  function buildHintText(settings, isMac) {
+  function buildHintText(settings, isMac, modeCount) {
     if (!settings.shortcutsEnabled || !settings.showShortcutHints) {
       return "";
     }
@@ -307,13 +307,23 @@
     if (settings.shortcutAltArrows) {
       parts.push(`${mod}\u2190/\u2192`);
     }
-    if (settings.shortcutAltNumbers) {
-      parts.push(`${mod}1-5`);
+    if (settings.shortcutAltNumbers && modeCount >= 2) {
+      const maxDigit = Math.min(modeCount, 9);
+      parts.push(`${mod}1-${maxDigit}`);
     }
     if (settings.shortcutTab) {
       parts.push("Tab");
     }
     return parts.join(" \xB7 ");
+  }
+  function isAltDigitShortcut(event, settings) {
+    if (!settings.enabled || !settings.shortcutsEnabled || !settings.shortcutAltNumbers) {
+      return false;
+    }
+    if (event.isComposing || event.keyCode === 229) {
+      return false;
+    }
+    return event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && /^Digit[1-9]$/.test(event.code ?? "");
   }
   function resolveShortcutTarget(event, modes, currentMode, settings) {
     if (!settings.enabled || !settings.shortcutsEnabled || modes.length < 2) {
@@ -480,7 +490,7 @@
       const trigger = fastpickEl.querySelector(TRIGGER_SELECTOR);
       const locale = detectLocale(trigger);
       const showNums = settings.shortcutsEnabled && settings.shortcutAltNumbers && settings.showShortcutHints;
-      const hintText = buildHintText(settings, isMac);
+      const hintText = buildHintText(settings, isMac, controller.modes.length);
       const sig = `${controller.currentMode}|${controller.modes.join(",")}|${locale}|${showNums ? "1" : "0"}|${hintText}`;
       let bar = fastpickEl.querySelector(`:scope > [${BAR_ATTR}="1"]`);
       if (!bar) {
@@ -594,6 +604,13 @@
         settings
       );
       if (!targetMode) {
+        if (isAltDigitShortcut(event, settings)) {
+          event.preventDefault();
+          if (typeof event.stopImmediatePropagation === "function") {
+            event.stopImmediatePropagation();
+          }
+          event.stopPropagation();
+        }
         return;
       }
       event.preventDefault();
