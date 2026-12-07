@@ -12,6 +12,7 @@
   "engines": {
     "node": ">=22.0.0"
   },
+  "packageManager": "pnpm@10.33.3",
   "scripts": {
     "build": "node scripts/build.mjs",
     "verify:dist": "node scripts/build.mjs --check",
@@ -21,7 +22,7 @@
     "format:check": "biome format .",
     "test": "node scripts/test.mjs",
     "validate": "agy plugin validate --strict .",
-    "check": "npm run lint && npm run format:check && npm run typecheck && npm run build && npm run verify:dist && npm test"
+    "check": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run build && pnpm run verify:dist && pnpm test"
   },
   "dependencies": {},
   "devDependencies": {

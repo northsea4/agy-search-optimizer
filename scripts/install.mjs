@@ -296,7 +296,7 @@ async function copyPluginFiles(sourceRoot, destDir) {
   }
   if (missing.length > 0) {
     throw new Error(
-      `Missing required built plugin files in ${sourceRoot}: ${missing.join(', ')}. Run "npm run build" first.`,
+      `Missing required built plugin files in ${sourceRoot}: ${missing.join(', ')}. Run "pnpm run build" first.`,
     );
   }
 

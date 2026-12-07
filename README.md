@@ -114,9 +114,9 @@ Uninstalling removes plugin files from `~/.gemini/config/plugins/agy-search-opti
 ## Development
 
 ```sh
-npm install
-npm run check      # lint + format:check + typecheck + build + verify:dist + test
-npm run validate   # agy plugin validate --strict .
+pnpm install
+pnpm run check      # lint + format:check + typecheck + build + verify:dist + test
+pnpm run validate   # agy plugin validate --strict .
 ```
 
 All source code lives in `src/` (TypeScript) and compiles via `scripts/build.mjs` (esbuild) to `dist/main.mjs` (ESM) and `dist/client-ui.js` (IIFE).

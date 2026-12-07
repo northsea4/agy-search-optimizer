@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "ignore": ["dist/**", ".test-dist/**", "node_modules/**", ".handoff/**", "package-lock.json"]
+    "ignore": ["dist/**", ".test-dist/**", "node_modules/**", ".handoff/**", "pnpm-lock.yaml"]
   },
   "formatter": {
     "enabled": true,

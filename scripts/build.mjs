@@ -86,7 +86,7 @@ async function run() {
 
   if (CHECK_MODE) {
     if (drifted) {
-      console.error('[verify:dist] dist/ is out of sync with src/. Run `npm run build`.');
+      console.error('[verify:dist] dist/ is out of sync with src/. Run `pnpm run build`.');
       process.exit(1);
     }
     console.log('[verify:dist] dist/ matches src/.');
