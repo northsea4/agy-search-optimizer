@@ -383,8 +383,8 @@ export function renderSettingsHtml(options: { version: string }): string {
       </div>
       <div class="row" data-requires="shortcuts">
         <div class="row-info">
-          <div class="row-label"><span class="mod-key">Alt</span> + 1~5 按序号直达</div>
-          <div class="row-desc">按物理数字键直达对应搜索类型（兼容 macOS Option 组合键）</div>
+          <div class="row-label"><span class="mod-key">Alt</span> + 数字键按序号直达</div>
+          <div class="row-desc">按物理数字键 1~4（开启代码搜索时为 1~5）直达对应类型，兼容 macOS Option 组合键</div>
         </div>
         <label class="switch">
           <input type="checkbox" data-setting="shortcutAltNumbers" />

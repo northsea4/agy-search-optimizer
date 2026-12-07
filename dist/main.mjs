@@ -1231,8 +1231,8 @@ function renderSettingsHtml(options) {
       </div>
       <div class="row" data-requires="shortcuts">
         <div class="row-info">
-          <div class="row-label"><span class="mod-key">Alt</span> + 1~5 \u6309\u5E8F\u53F7\u76F4\u8FBE</div>
-          <div class="row-desc">\u6309\u7269\u7406\u6570\u5B57\u952E\u76F4\u8FBE\u5BF9\u5E94\u641C\u7D22\u7C7B\u578B\uFF08\u517C\u5BB9 macOS Option \u7EC4\u5408\u952E\uFF09</div>
+          <div class="row-label"><span class="mod-key">Alt</span> + \u6570\u5B57\u952E\u6309\u5E8F\u53F7\u76F4\u8FBE</div>
+          <div class="row-desc">\u6309\u7269\u7406\u6570\u5B57\u952E 1~4\uFF08\u5F00\u542F\u4EE3\u7801\u641C\u7D22\u65F6\u4E3A 1~5\uFF09\u76F4\u8FBE\u5BF9\u5E94\u7C7B\u578B\uFF0C\u517C\u5BB9 macOS Option \u7EC4\u5408\u952E</div>
         </div>
         <label class="switch">
           <input type="checkbox" data-setting="shortcutAltNumbers" />
