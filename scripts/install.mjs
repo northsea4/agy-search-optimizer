@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PLUGIN_NAME = 'agy-search-optimizer';
@@ -563,15 +563,20 @@ Options:
 }
 
 function isDirectRun() {
+  if (process.env.NODE_TEST_CONTEXT) {
+    return false;
+  }
   const entry = process.argv[1];
   if (!entry) {
     return false;
   }
   try {
-    return (
-      normalizeComparePath(realpathSync(fileURLToPath(import.meta.url))) ===
-      normalizeComparePath(realpathSync(entry))
-    );
+    const current = realpathSync(fileURLToPath(import.meta.url));
+    const invoked = realpathSync(entry);
+    if (basename(invoked) !== 'install.mjs') {
+      return false;
+    }
+    return normalizeComparePath(current) === normalizeComparePath(invoked);
   } catch {
     return false;
   }

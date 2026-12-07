@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCdpHost } from './cdp-host.js';
 import { createSettingsStore } from './settings.js';
@@ -91,6 +91,9 @@ export async function startSidecar(options: StartSidecarOptions = {}): Promise<R
 }
 
 function isDirectExecution(): boolean {
+  if (process.env.NODE_TEST_CONTEXT) {
+    return false;
+  }
   const entry = process.argv[1];
   if (!entry) {
     return false;
@@ -98,6 +101,9 @@ function isDirectExecution(): boolean {
   try {
     const current = realpathSync(fileURLToPath(import.meta.url));
     const invoked = realpathSync(entry);
+    if (basename(invoked) !== 'main.mjs' && basename(invoked) !== 'main.ts') {
+      return false;
+    }
     if (process.platform === 'win32') {
       return current.toLowerCase() === invoked.toLowerCase();
     }

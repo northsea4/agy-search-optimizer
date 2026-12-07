@@ -3,7 +3,7 @@
 // src/main.ts
 import { realpathSync } from "node:fs";
 import { readFile as readFile4 } from "node:fs/promises";
-import { dirname as dirname3, join as join4, resolve as resolve2 } from "node:path";
+import { basename, dirname as dirname3, join as join4, resolve as resolve2 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/cdp-host.ts
@@ -776,7 +776,7 @@ async function createSettingsStore(options = {}) {
     getLoadError() {
       return loadError;
     },
-    set(patch) {
+    async set(patch) {
       const validated = validateSettingsPatch(patch);
       const run = async () => {
         if (loadError) {
@@ -1539,6 +1539,9 @@ async function startSidecar(options = {}) {
   };
 }
 function isDirectExecution() {
+  if (process.env.NODE_TEST_CONTEXT) {
+    return false;
+  }
   const entry = process.argv[1];
   if (!entry) {
     return false;
@@ -1546,6 +1549,9 @@ function isDirectExecution() {
   try {
     const current = realpathSync(fileURLToPath2(import.meta.url));
     const invoked = realpathSync(entry);
+    if (basename(invoked) !== "main.mjs" && basename(invoked) !== "main.ts") {
+      return false;
+    }
     if (process.platform === "win32") {
       return current.toLowerCase() === invoked.toLowerCase();
     }

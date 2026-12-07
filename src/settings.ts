@@ -182,7 +182,7 @@ export async function createSettingsStore(
     getLoadError(): string | null {
       return loadError;
     },
-    set(patch: unknown): Promise<SearchOptimizerSettings> {
+    async set(patch: unknown): Promise<SearchOptimizerSettings> {
       const validated = validateSettingsPatch(patch);
 
       const run = async (): Promise<SearchOptimizerSettings> => {
