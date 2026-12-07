@@ -10,7 +10,7 @@
     "url": "https://github.com/northsea4/agy-search-optimizer.git"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
