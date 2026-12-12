@@ -92,6 +92,24 @@ describe('cdp-host helpers & WebSocket client', () => {
     );
     assert.equal(
       isHubTarget({
+        id: '2b',
+        type: 'page',
+        title: 'Some conversation - Antigravity',
+        url: 'http://127.0.0.1:58598/c/037d822a-9eb6?project=72d5662c',
+      }),
+      true,
+    );
+    assert.equal(
+      isHubTarget({
+        id: '2c',
+        type: 'page',
+        title: 'Antigravity',
+        url: 'http://example.com/c/abc',
+      }),
+      false,
+    );
+    assert.equal(
+      isHubTarget({
         id: '3',
         type: 'page',
         title: 'Antigravity',

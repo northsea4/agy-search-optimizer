@@ -84,19 +84,19 @@ function parseDevToolsPort(portFileContent) {
   }
   return port;
 }
-function isLoopbackHttpsPage(target) {
+function isLoopbackHubPage(target) {
   if (!target || target.type !== "page" || typeof target.url !== "string") {
     return false;
   }
   try {
     const parsed = new URL(target.url);
-    return parsed.protocol === "https:" && isLoopbackHost(parsed.hostname);
+    return (parsed.protocol === "https:" || parsed.protocol === "http:") && isLoopbackHost(parsed.hostname);
   } catch {
     return false;
   }
 }
 function isHubTarget(target) {
-  if (!isLoopbackHttpsPage(target) || !target?.url) {
+  if (!isLoopbackHubPage(target) || !target?.url) {
     return false;
   }
   const title = target.title ?? "";
@@ -545,7 +545,7 @@ function createCdpHost(options) {
       }
       const existing = clients.get(target.id);
       let keepExisting = false;
-      if (existing && isLoopbackHttpsPage(target)) {
+      if (existing && isLoopbackHubPage(target)) {
         try {
           keepExisting = new URL(target.url).origin === existing.origin;
         } catch {

@@ -146,20 +146,24 @@ export function parseDevToolsPort(portFileContent: string): number {
   return port;
 }
 
-export function isLoopbackHttpsPage(target: CdpTargetInfo | null | undefined): boolean {
+// Antigravity < 2.40 served the Hub over https://127.0.0.1; 2.40+ serves it over http://127.0.0.1.
+export function isLoopbackHubPage(target: CdpTargetInfo | null | undefined): boolean {
   if (!target || target.type !== 'page' || typeof target.url !== 'string') {
     return false;
   }
   try {
     const parsed = new URL(target.url);
-    return parsed.protocol === 'https:' && isLoopbackHost(parsed.hostname);
+    return (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      isLoopbackHost(parsed.hostname)
+    );
   } catch {
     return false;
   }
 }
 
 export function isHubTarget(target: CdpTargetInfo | null | undefined): boolean {
-  if (!isLoopbackHttpsPage(target) || !target?.url) {
+  if (!isLoopbackHubPage(target) || !target?.url) {
     return false;
   }
   const title = target.title ?? '';
@@ -695,7 +699,7 @@ export function createCdpHost(options: CdpHostOptions): CdpHost {
       }
       const existing = clients.get(target.id);
       let keepExisting = false;
-      if (existing && isLoopbackHttpsPage(target)) {
+      if (existing && isLoopbackHubPage(target)) {
         try {
           keepExisting = new URL(target.url).origin === existing.origin;
         } catch {
