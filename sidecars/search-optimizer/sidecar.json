@@ -2,7 +2,7 @@
   "command": "node",
   "args": ["../../dist/main.mjs"],
   "env": {
-    "AGY_SEARCH_OPTIMIZER_VERSION": "0.1.0",
+    "AGY_SEARCH_OPTIMIZER_VERSION": "0.1.1",
     "NODE_USE_ENV_PROXY": "0"
   },
   "restart_policy": "always",

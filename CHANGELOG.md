@@ -4,6 +4,11 @@ All notable changes to `agy-search-optimizer` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-12
+
+### Fixed
+- Antigravity 2.40+ compatibility: the Hub is now served over `http://127.0.0.1` instead of `https://127.0.0.1`, which caused the CDP host to skip every window and the tab bar to never appear. Loopback Hub pages are now matched on both `http:` and `https:` (still restricted to loopback hosts).
+
 ## [0.1.0] - 2026-12-07
 
 ### Added

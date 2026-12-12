@@ -1551,7 +1551,7 @@ async function resolvePluginVersion(pluginRoot, env) {
     }
   } catch {
   }
-  return "0.1.0";
+  return "0.1.1";
 }
 async function startSidecar(options = {}) {
   const env = options.env ?? process.env;

@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "agy-search-optimizer",
   "displayName": "Search Optimizer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Replaces Antigravity's search type dropdown with a top tab bar and configurable keyboard shortcuts (Option/Alt+Arrows, Option/Alt+1-5, Tab).",
   "logo": "assets/logo.svg",
   "author": {

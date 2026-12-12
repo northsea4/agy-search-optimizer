@@ -1,6 +1,6 @@
 {
   "name": "agy-search-optimizer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Replaces Antigravity's search type dropdown with a top tab bar and configurable keyboard shortcuts.",
   "type": "module",
   "license": "MIT",

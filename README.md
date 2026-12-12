@@ -3,7 +3,7 @@
   <h1>agy-search-optimizer</h1>
   <p><strong>Replace Antigravity's search type dropdown with a top tab bar and configurable keyboard shortcuts.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.1.0-blue?style=flat-square" alt="Version" />
+    <img src="https://img.shields.io/badge/version-0.1.1-blue?style=flat-square" alt="Version" />
     <img src="https://img.shields.io/badge/node-%3E%3D22-brightgreen?style=flat-square" alt="Node.js >= 22" />
     <img src="https://img.shields.io/badge/runtime_deps-0-success?style=flat-square" alt="Zero runtime dependencies" />
     <img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT License" />
